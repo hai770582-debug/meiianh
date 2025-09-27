@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quiz Thương Mại & Ngân Hàng Điện Tử</title>
+    <style>
+      * { box-sizing: border-box; font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;}
+      body { background-color: #f5f7fa; color: #333; line-height: 1.6; padding: 20px; max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; min-height: 100vh;}
+      .header { text-align: center; margin-bottom: 30px; background-color: #1a73e8; color: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);}
+      .header h1 { margin: 0; font-size: 24px;}
+      .header p { margin: 10px 0 0; font-size: 16px; opacity: 0.9;}
+      .quiz-container { background-color: white; border-radius: 8px; padding: 30px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); flex-grow: 1; display: flex; flex-direction: column;}
+      .progress-container { margin-bottom: 20px;}
+      .progress-bar { height: 10px; background-color: #e0e0e0; border-radius: 5px; overflow: hidden;}
+      .progress { height: 100%; background-color: #1a73e8; width: 0%; transition: width 0.3s ease;}
+      .progress-text { text-align: right; margin-top: 5px; font-size: 14px; color: #666;}
+      .question-container { margin-bottom: 25px;}
+      .question-container.intro { background-color: #be5b8c; padding: 20px; border-radius: 8px;}
+      .question-title { font-weight: bold; margin-bottom: 20px; color: #1a73e8; font-size: 18px;}
+      .options { display: grid; grid-gap: 12px;}
+      .option { padding: 15px; border: 2px solid #e0e0e0; border-radius: 8px; cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center;}
+      .option:hover { background-color: #f5f7fa; border-color: #1a73e8;}
+      .option.selected { border-color: #1a73e8; background-color: #e8f0fe;}
+      .option.correct { border-color: #34a853; background-color: #e6f4ea;}
+      .option.incorrect { border-color: #ea4335; background-color: #fce8e6;}
+      .option-text { margin-left: 10px;}
+      .feedback { margin-top: 15px; padding: 15px; border-radius: 8px; font-weight: bold; text-align: center; display: none;}
+      .feedback.correct { background-color: #e6f4ea; color: #34a853; border: 1px solid #34a853;}
+      .feedback.incorrect { background-color: #fce8e6; color: #ea4335; border: 1px solid #ea4335;}
+      .restart-btn { display: block; margin: 20px auto 0; padding: 12px 24px; background-color: #1a73e8; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; transition: background-color 0.3s;}
+      .restart-btn:hover { background-color: #0d62d9;}
+      .score-container { text-align: center; margin-top: 20px; font-size: 18px; font-weight: bold;}
+      .restart-container { text-align: center; margin-top: 30px; display: none;}
+      .footer { text-align: center; margin-top: 20px; color: #666; font-size: 14px;}
+      /* Chúc mừng cuối cùng */
+      .congrats-container {
+        display: none;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        position: fixed;
+        left: 0; top: 0;
+        width: 100vw; height: 100vh;
+        background: #d90429;
+        z-index: 999;
+      }
+      .congrats-text {
+        color: #fff;
+        font-size: 3rem;
+        font-weight: bold;
+        letter-spacing: 2px;
+        margin-bottom: 20px;
+        text-align: center;
+        text-shadow: 0 0 8px #fff, 0 0 24px #d90429;
+        animation: popText 1s;
+      }
+      @keyframes popText {
+        0% { transform: scale(0.8); opacity: 0;}
+        65% { transform: scale(1.1); opacity: 1;}
+        100% { transform: scale(1);}
+      }
+      .congrats-heart {
+        font-size: 5rem;
+        color: #fff;
+        animation: heartBeat 1.5s infinite;
+        text-shadow: 0 0 12px #fff, 0 0 48px #d90429;
+        margin-bottom: 16px;
+      }
+      @keyframes heartBeat {
+        0% { transform: scale(1);}
+        20% { transform: scale(1.2);}
+        40% { transform: scale(1);}
+        60% { transform: scale(1.2);}
+        100% { transform: scale(1);}
+      }
+      .fireworks {
+        display: block;
+        position: fixed;
+        top: 0; left: 0;
+        width: 100vw; height: 100vh;
+        pointer-events: none;
+        z-index: 1000;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1>AI LÀ NGƯỜI 10 ĐIỂM NGÂN HÀNG THƯƠNG MẠI & ĐIỆN TỬ ?</h1>
+      <p>hãy chọn câu mà cô nương cho là đúng</p>
+    </div>
+    <div class="quiz-container">
+      <div class="progress-container">
+        <div class="progress-bar"><div class="progress" id="progress"></div></div>
+        <div class="progress-text" id="progress-text"></div>
+      </div>
+      <div class="question-container" id="question-container">
+        <div class="question-title" id="question-title"></div>
+        <div class="options" id="options"></div>
+        <div class="feedback" id="feedback"></div>
+      </div>
+      <div class="score-container" id="score-container">
+        Điểm: <span id="score">0</span>/<span id="total"></span>
+      </div>
+      <div class="restart-container" id="restart-container">
+        <p>Bạn đã hoàn thành tất cả các bộ!</p>
+        <button class="restart-btn" id="restart-btn">Làm lại từ đầu</button>
+      </div>
+    </div>
+    <div class="footer">Quiz Thương Mại & Ngân Hàng Điện Tử</div>
+    <!-- Chúc mừng -->
+    <div class="congrats-container" id="congrats-container">
+      <div class="big-heart" id="big-heart" title="Bấm thử đi hay lắm">❤️</div>
+      <div class="congrats-text">10 ĐIỂM RỒI CÔ NƯƠNG OIIII</div>
+    </div>
+      <!-- Template for mini heart -->
+  <template id="mini-heart-template">
+    <div class="mini-heart">
+      <!-- Heart shape SVG -->
+      <svg class="mini-heart-shape" viewBox="0 0 64 64" fill="none">
+        <path d="M32 58s-22-16-22-32c0-8.284 6.716-15 15-15 5.523 0 10 4.477 10 10 0-5.523 4.477-10 10-10 8.284 0 15 6.716 15 15 0 16-22 32-22 32z" fill="#fff" stroke="#d90429" stroke-width="2"/>
+      </svg>
+      <!-- Ảnh nhỏ bên trong trái tim -->
+      <img class="mini-heart-img" src="img/meiiianh.png" alt="Ảnh trái tim nhỏ">
+    </div>
+  </template>
+  <canvas id="fireworks"></canvas>
+  
+
+    <script>
+      // ====== DANH SÁCH CÂU HỎI (Bạn hãy copy đầy đủ quizData vào đây) ======
+      const quizData = [
+        // Ví dụ 24 câu hỏi, bạn thay bằng 120 câu hỏi thực tế
+        { question: "Định nghĩa nào sau đây là Thương mại điện tử?", options: ["A. Thương mại điện tử là các giao dịch thương mại dựa trên truyền dữ liệu qua các mạng truyền thông như Internet", "B. Thương mại điện tử là sự mua bán hàng hóa hay dịch vụ qua các hệ thống điện tử và các mạng máy tính như Internet", "C. Thương mại điện tử là các giao dịch thương mại trao đổi hàng hóa và dịch vụ giữa các nhóm hay cá nhân thông qua các hệ thống có nền tảng dựa trên Internet", "D. Tất cả các định nghĩa trên"], answer: "D" },
+        { question: "Hãy chỉ ra yếu tố không phải là lợi ích của Thương mại điện tử:", options: ["A. Giảm chi phí, tăng lợi nhuận", "B. Mở rộng thị trường", "C. Giao dịch an toàn", "D. Tăng cơ hội mua bán"], answer: "C" },
+                  { question: "Hãy chỉ ra yếu tố không phải là hạn chế của Thương mại điện tử:", options: ["A. An toàn trong giao dịch điện tử", "B. Yếu kém của hạ tầng mạng viễn thông", "C. Văn hóa thích sử dụng mạng Internet", "D. Thói quen mua sắm trực tiếp"], answer: "C" },
+          { question: "Hãy chỉ ra đâu không phải là đặc trưng của Thương mại điện tử:", options: ["A. Giao dịch không cần tiếp xúc trực tiếp", "B. Xóa mờ biên giới quốc gia", "C. Mạng lưới thông tin chính là thị trường", "D. Hoạt động theo giờ hành chính"], answer: "D" },
+          { question: "Hãy chỉ ra đâu không phải là chức năng của Thương mại điện tử:", options: ["A. Lưu thông", "B. Phân phối", "C. Thị trường", "D. Kiểm soát"], answer: "D" },
+          { question: "Đối tượng nào sau đây không phải là đối tượng chính của Thương mại điện tử:", options: ["A. Doanh nghiệp (Business)", "B. Khách hàng (Customers)", "C. Cơ quan chính phủ (Government)", "D. Cơ quan kiểm soát biên giới"], answer: "D" },
+          { question: "Thành phần nào sau đây không phải là thành phần chính của Thương mại điện tử:", options: ["A. Người mua", "B. Người bán", "C. Quản lý thị trường", "D. Nhà cung cấp dịch vụ mạng"], answer: "C" },
+          { question: "Hãy chỉ ra yếu tố nào sau đây tác động đến phát triển Thương mại điện tử:", options: ["A. Nhận thức của người dân và xã hội", "B. Cơ sở pháp lý về thương mại điện tử", "C. Chính sách phát triển thương mại điện tử", "D. Tất cả các yếu tố trên"], answer: "D" },
+          { question: "Thương mại điện tử sử dụng loại hình phương tiện nào sau đây để tiến hành các hoạt động thương mại:", options: ["A. Mạng Internet", "B. Các Website bán hàng", "C. Phương tiện điện tử", "D. Tất cả các loại trên"], answer: "D" },
+          { question: "Thương mại điện tử sử dụng loại hình công nghệ nào sau đây để tiến hành các hoạt động thương mại:", options: ["A. Chuyển tiền điện tử", "B. Trao đổi dữ liệu (EDI)", "C. Website để giao dịch", "D. Tất cả các loại trên"], answer: "D" },
+          { question: "“Thương mại điện tử là việc ứng dụng công nghệ thông tin và các phương tiện điện tử nhằm tự động hóa quá trình và các nghiệp vụ thương mại”. Đây là Thương mại điện tử nhìn từ góc độ:", options: ["A. Công nghệ", "B. Truyền thông", "C. Kinh doanh", "D. Dịch vụ"], answer: "A" },
+          { question: "“Thương mại điện tử là tất cả các hoạt động trao đổi thông tin, sản phẩm, dịch vụ, thanh toán,… thông qua các phương tiện điện tử như máy tính, điện thoại, internet và các phương tiện điện tử khác”. Đây là Thương mại điện tử nhìn từ góc độ:", options: ["A. Công nghệ", "B. Truyền thông", "C. Kinh doanh", "D. Dịch vụ"], answer: "B" },
+          { question: "Trao đổi dữ liệu điện tử (EDI - Electronic Data Interchange) là công nghệ được sử dụng để:", options: ["A. Gửi, nhận các vận đơn hàng hóa giữa các cảng biển", "B. Chuyển tiền điện tử (EFT- Electronique Funds Transfer)", "C. Các tài liệu có cấu trúc", "D. Tất cả các loại trên"], answer: "D" },
+          { question: "Website nào sau đây là Website thương mại điện tử:", options: ["A. wikipedia.org", "B. dienmayxanh.com", "C. vecom.vn", "D. vaip.org"], answer: "B" },
+          { question: "Website nào sau đây không là Website thương mại điện tử:", options: ["A. cellphones.com.vn", "B. dienmayxanh.com", "C. lazada.vn", "D. wikipedia.org"], answer: "D" },
+          { question: "Phát biểu nào sau đây là đúng về mô hình hoạt động thương mại điện tử:", options: ["A. Là mô hình tổ chức hoạt động thương mại dựa vào công nghệ thông tin.", "B. Là mô hình tổ chức hoạt động thương mại sử dụng các hệ thống công nghệ thông tin và Internet.", "C. Là mô hình tổ chức hoạt động thương mại sử dụng các hệ thống công nghệ thông tin và Internet, giúp cho các doanh nghiệp cũng như tổ chức, cá nhân có thể kinh doanh, mua bán, trao đổi hàng hóa và thu lợi nhuận một cách dễ dàng, thuận tiện hơn, đồng thời người mua chọn lựa được nơi mua hàng uy tín, tin cậy.", "D. Tất cả các phát biểu trên đều đúng."], answer: "D" },
+          { question: "Mô hình nào sau đây thuộc mô hình hoạt động thương mại điện tử:", options: ["A. Thương mại điện tử trên Website.", "B. Thương mại điện tử trên mạng xã hội.", "C. Thương mại điện tử qua ứng dụng di động.", "D. Tất cả các mô hình trên."], answer: "D" },
+          { question: "Mô hình nào sau đây là mô hình thực hiện thương mại điện tử:", options: ["A. Cửa hàng ảo", "B. Sàn đấu giá trực tuyến", "C. Website quảng cáo", "D. Tất cả các mô hình trên"], answer: "D" },
+          { question: "Các hoạt động nào sau đây là hoạt động bán hàng trực tuyến:", options: ["A. Giới thiệu hàng hóa, dịch vụ trên Website.", "B. Bán hàng hóa, dịch vụ trên Website.", "C. Thanh toán bằng thẻ tín dụng", "D. Tất cả các hoạt động trên"], answer: "D" },
+          { question: "Phát biểu nào sau đây là đúng về Sàn giao dịch thương mại điện tử:", options: ["A. Người tham gia được mở các gian hàng trên Sàn giao dịch để trưng bày, giới thiệu hàng hóa hoặc dịch vụ.", "B. Người tham gia được lập các Website nhánh trên Sàn giao dịch để trưng bày, giới thiệu hàng hóa hoặc dịch vụ.", "C. Sàn giao dịch có chuyên mục mua bán, cho phép người tham gia đăng tin mua bán hàng hóa và dịch vụ.", "D. Tất cả các phát biểu trên."], answer: "D" },
+          { question: "Những yêu cầu nào sau đây không phải của đấu thầu trực tuyến:", options: ["A. Người tham gia thầu phải gửi một bộ hồ sơ dự thầu cho bên mời thầu trên Website đấu thầu.", "B. Người tham gia thầu phải gửi một bộ hồ sơ dự thầu cho bên mời thầu qua đường bưu điện.", "C. Người tham gia thầu phải có bảo lãnh dự thầu trong hồ sơ dự thầu.", "D. Có ít nhất một trong các hoạt động trên."], answer: "B" },
+          { question: "Các mô hình kinh doanh nào sau đây là mô hình bán lẻ điện tử:", options: ["A. Bán lẻ trực tiếp theo đơn đặt hàng qua thư điện tử", "B. Bán lẻ trực tiếp từ nhà sản xuất theo đơn đặt hàng qua mạng", "C. Cửa hàng bán lẻ ảo", "D. Tất cả các mô hình trên"], answer: "D" },
+          { question: "Hoạt động nào sau đây là môi giới điện tử:", options: ["A. Làm trung gian cho bên bán bằng cách đăng thông tin về hàng hóa trên các tờ báo và giao tiếp với bên mua, hỗ trợ bên bán trong việc đàm phán.", "B. Làm trung gian cho bên bán bằng các tờ rơi về hàng hóa và giao tiếp với bên mua, hỗ trợ bên bán trong việc đàm phán.", "C. Làm trung gian cho bên bán hàng và bên mua hàng trên Website để mua bán hàng hóa.", "D. Tìm người mua và giới thiệu cho người bán để mua bán hàng hóa."], answer: "C" },
+          { question: "Hãy chỉ ra hình thức nào sau đây là hình thức hoạt động của Thương mại điện tử:", options: ["A. Giới thiệu hàng hóa, dịch vụ trên Website", "B. Trao đổi thông tin bằng thư điện tử (Email)", "C. Trao đổi dữ liệu điện tử (EDI)", "D. Tất cả các hình thức trên"], answer: "D" },
+          { question: "Một Website bán hàng cần có các chức năng nào sau đây:", options: ["A. Tìm kiếm.", "B. Quản lý đơn hàng.", "C. Quản lý sản phẩm.", "D. Tất cả các chức năng trên"], answer: "D" },
+          { question: "Website mà tại đó các doanh nghiệp có thể tiến hành các hoạt động thương mại như giới thiệu hàng hóa dịch vụ, trao đổi thông tin, ký kết hợp đồng, thanh toán được gọi là:", options: ["A. Trung tâm thương mại", "B. Chợ điện tử", "C. Website bán hàng", "D. Sàn giao dịch điện tử"], answer: "D" },
+          { question: "Một mạng xã hội cần có những hoạt động nào sau đây để được gọi là mạng xã hội thương mại điện tử:", options: ["A. Cho phép người tham gia được mở các gian hàng để trưng bày, giới thiệu hàng hóa hoặc dịch vụ.", "B. Cho phép người tham gia được mở tài khoản để thực hiện hoạt động thương mại.", "C. Người tham gia mạng xã hội có thể trực tiếp hoặc gián tiếp trả phí cho việc thực hiện các hoạt động thương mại.", "D. Có ít nhất một trong các hoạt động trên."], answer: "D" },
+          { question: "Người dùng có thể bán hàng online trên những trang nào sau đây của Facebook:", options: ["A. Profile.", "B. Fanpage.", "C. Group.", "D. Tất cả các trang trên"], answer: "D" },
+          { question: "Người dùng có thể bán hàng online trên những trang nào sau đây của Zalo:", options: ["A. Zalo Official Account.", "B. Zalo page.", "C. Zalo Shop.", "D. Tất cả các trang trên."], answer: "D" },
+          { question: "Chủ sở hữu App bán hàng bắt buộc phải thực hiện những việc nào sau đây để được phép hoạt động:", options: ["A. Thông báo cho khách hàng.", "B. Quảng bá trên các phương tiện truyền thông.", "C. Đăng ký App bán hàng với cơ quan có thẩm quyền.", "D. Tất cả các hoạt động trên"], answer: "C" },
+          { question: "App bán hàng phải đáp ứng các điều kiện nào sau đây để được phép hoạt động:", options: ["A. Điều kiện về đăng ký kinh doanh.", "B. Điều kiện về ngành nghề kinh doanh.", "C. Điều kiện cung cấp thông tin về chủ sở hữu App.", "D. Tất cả các điều kiện trên"], answer: "D" },
+          { question: "Đâu là điểm khác biệt giữa Cổng thương mại điện tử với Website thương mại điện tử:", options: ["A. Trang chủ (Home page) có nhiều thông tin giới thiệu sản phẩm", "B. Có nhiều trang thành phần với các chức năng riêng biệt", "C. Là điểm truy cập tập trung và duy nhất, tích hợp các kênh thông tin, các dịch vụ và ứng dụng", "D. Sử dụng siêu liên kết để liên kết các trang thông tin điện tử."], answer: "C" },
+          { question: "Điểm khác biệt chính giữa sàn giao dịch thương mại điện tử (ví dụ: Shopee, Lazada) và website bán hàng riêng lẻ là gì?", options: ["A. Sàn giao dịch chỉ bán sản phẩm số, website bán hàng chỉ bán sản phẩm vật lý", "B. Sàn giao dịch cho phép nhiều nhà bán cùng tham gia, website bán hàng thường chỉ thuộc một doanh nghiệp/cửa hàng", "C. Sàn giao dịch miễn phí hoàn toàn, website bán hàng phải trả phí", "D. Website bán hàng không cần bảo mật thông tin khách hàng"], answer: "B" },
+          { question: "Giao dịch điện tử là giao dịch:", options: ["A. Sử dụng thông điệp dữ liệu (data message)", "B. Được thực hiện bằng phương tiện điện tử", "C. Có giá trị pháp lý như giao dịch truyền thống", "D. Tất cả các yếu tố trên"], answer: "D" },
+          { question: "Giao dịch thương mại điện tử là giao dịch giữa các bên:", options: ["A. Doanh nghiệp (Business), Chính phủ (Government)", "B. Chính phủ (Government), Người tiêu dùng", "C. Người tiêu dùng, Doanh nghiệp (Business)", "D. Tất cả các giao dịch trên"], answer: "D" },
+          { question: "Giao dịch nào sau đây là giao dịch thương mại điện tử giữa doanh nghiệp với người tiêu dùng:", options: ["A. Người tiêu dùng mua hàng hóa tại trụ sở của doanh nghiệp", "B. Người tiêu dùng mua hàng hóa trên Website của doanh nghiệp", "C. Người tiêu dùng mua hàng hóa tại cửa hàng của doanh nghiệp", "D. Người tiêu dùng mua hàng hóa tại đại lý của doanh nghiệp"], answer: "B" },
+          { question: "Giao dịch nào sau đây là giao dịch thương mại điện tử giữa Cơ quan hành chính nhà nước (Chính phủ) với doanh nghiệp:", options: ["A. Chính phủ thông báo đấu thầu trên báo chí để mua sắm công", "B. Chính phủ thực hiện đấu thầu qua mạng để mua sắm công", "C. Chính phủ chỉ định một doanh nghiệp để cung cấp hàng hóa", "D. Chính phủ mua sắm hàng hóa tại một Trung tâm thương mại"], answer: "B" },
+          { question: "Giao dịch nào sau đây là giao dịch thương mại điện tử giữa Cơ quan hành chính nhà nước (Chính phủ) với người dân:", options: ["A. Cấp giấy chứng nhận quyền sử dụng đất tại Ủy ban nhân dân huyện/quận", "B. Cấp giấy chứng nhận quyền sử dụng đất tại Sở Tài nguyên và Môi trường", "C. Cấp giấy chứng nhận quyền sử dụng đất tại Trung tâm dịch vụ hành chính công của tỉnh", "D. Cấp giấy chứng nhận quyền sử dụng đất qua Cổng dịch vụ công của tỉnh."], answer: "D" },
+          { question: "Giao dịch nào sau đây là giao dịch thương mại điện tử giữa doanh nghiệp với doanh nghiệp:", options: ["A. Cảng vụ Hải Phòng gửi vận đơn cho Cảng vụ Hồng Kông qua Thuyền trưởng của tàu chở hàng", "B. Cảng vụ Hải Phòng gửi vận đơn cho Cảng vụ Hồng Kông qua đường hàng không", "C. Cảng vụ Hải Phòng gửi vận đơn cho Cảng vụ Hồng Kông bằng phương thức trao đổi dữ liệu điện tử EDI.", "D. Cảng vụ Hải Phòng gửi vận đơn cho Cảng vụ Hồng Kông qua bưu điện"], answer: "C" },
+          { question: "Giao dịch nào sau đây không là giao dịch thương mại điện tử giữa doanh nghiệp với doanh nghiệp:", options: ["A. Cảng vụ Hải Phòng gửi vận đơn cho Cảng vụ Hồng Kông qua email", "B. Cảng vụ Hải Phòng gửi vận đơn cho Cảng vụ Hồng Kông bằng máy FAX", "C. Cảng vụ Hải Phòng gửi vận đơn cho Cảng vụ Hồng Kông bằng phương thức trao đổi dữ liệu điện tử EDI.", "D. Cảng vụ Hải Phòng gửi vận đơn cho Cảng vụ Hồng Kông qua bưu điện."], answer: "D" },
+          { question: "Giao dịch nào sau đây không là giao dịch thương mại điện tử giữa Cơ quan hành chính nhà nước (Chính phủ) và doanh nghiệp:", options: ["A. Doanh nghiệp đăng ký kinh doanh trên Cổng đăng ký doanh nghiệp quốc gia", "B. Doanh nghiệp đăng ký kinh doanh trên Cổng dịch vụ công quốc gia", "C. Doanh nghiệp gửi hồ sơ đăng ký kinh doanh đến Sở Kế hoạch và Đầu tư qua bưu điện", "D. Doanh nghiệp gửi hồ sơ đăng ký kinh doanh đến Sở Kế hoạch và Đầu tư qua email."], answer: "C" },
+          { question: "Giao dịch nào sau đây không là giao dịch thương mại điện tử giữa doanh nghiệp với người tiêu dùng:", options: ["A. Người tiêu dùng thanh toán tiền mua hàng cho doanh nghiệp bằng Ví điện tử", "B. Người tiêu dùng thanh toán tiền mua hàng cho doanh nghiệp bằng thẻ tín dụng", "C. Người tiêu dùng thanh toán tiền mua hàng cho doanh nghiệp bằng tiền mặt", "D. Người tiêu dùng thanh toán tiền mua hàng cho doanh nghiệp qua Internet banking"], answer: "C" },
+          { question: "Những điều kiện nào sau đây mà chứng từ điện tử phải thỏa mãn để đáp ứng quy định của pháp luật:", options: ["A. Chứng từ điện tử được lập dưới dạng dữ liệu và có đầy đủ nội dung cơ bản của một chứng từ", "B. Có sự đảm bảo đủ tin cậy về tính toàn vẹn của thông tin chứa trong chứng từ điện tử từ khi thông tin được tạo ra ở dạng cuối cùng là chứng từ điện tử hay dạng khác", "C. Thông tin chứa trong chứng từ điện tử có thể truy cập, sử dụng được dưới dạng hoàn chỉnh khi cần thiết", "D. Tất cả những điều kiện trên."], answer: "D" },
+          { question: "Nguyên tắc nào sau cần đáp ứng khi giao kết hợp đồng điện tử:", options: ["A. Các bên được thỏa thuận chọn phương tiện điện tử cho hợp đồng", "B. Hợp đồng điện tử phải tuân thủ Luật Giao dịch điện tử và các quy định áp dụng cho hợp đồng truyền thống", "C. Các bên được thỏa thuận yêu cầu kỹ thuật, chứng thực và các điều kiện khác để đảm bảo tính toàn vẹn và bảo mật của hợp đồng", "D. Tất cả các nguyên tắc trên."], answer: "D" },
+          { question: "Chỉ ra yếu tố không phải là đặc điểm của chữ ký điện tử:", options: ["A. Là bằng chứng pháp lý xác thực người ký vào văn bản", "B. Ràng buộc trách nhiệm của người ký với nội dung trong văn bản", "C. Thể hiện sự tán thành với nội dung trong văn bản", "D. Chỉ duy nhất người soạn thảo văn bản có khả năng ký điện tử vào văn bản."], answer: "D" },
+          { question: "Yếu tố nào sau đây không thuộc quy trình tạo lập chữ ký số:", options: ["A. Thông điệp dữ liệu gốc", "B. Bản tóm lược thông điệp dữ liệu gốc", "C. Khóa công khai", "D. Khóa bí mật."], answer: "C" },
+          { question: "Yếu tố nào sau đây không thuộc quy trình xác nhận chữ ký điện tử:", options: ["A. Thông điệp dữ liệu nhận được", "B. Khóa bí mật", "C. Bản tóm lược thông điệp dữ liệu", "D. Kết quả so sánh 2 bản tóm lược thông điệp dữ liệu."], answer: "B" },
+          { question: "Những tổ chức nào sau đây là tổ chức tín dụng:", options: ["A. Ngân hàng thương mại", "B. Công ty bảo hiểm", "C. Quỹ đầu tư", "D. Tất cả các tổ chức trên."], answer: "A" },
+          { question: "Những dịch vụ nào sau đây là dịch vụ của ngân hàng:", options: ["A. Huy động vốn", "B. Cho vay", "C. Thanh toán", "D. Tất cả các dịch vụ trên."], answer: "D" },
+          { question: "Hoạt động nào sau đây không là hoạt động của ngân hàng:", options: ["A. Nhận tiền gửi tiết kiệm", "B. Cung cấp tín dụng (cho vay)", "C. Thương mại điện tử", "D. Cung ứng dịch vụ thanh toán qua tài khoản"], answer: "C" },
+          { question: "Hoạt động nào sau đây không là hoạt động của ngân hàng thương mại:", options: ["A. Nhận tiền gửi tiền tiết kiệm", "B. Cung cấp tín dụng (cho vay)", "C. Phát hành tiền", "D. Cho thuê tài chính."], answer: "C" },
+          { question: "Hoạt động nào sau đây không là hoạt động của ngân hàng chính sách:", options: ["A. Hoạt động không vì mục đích lợi nhuận", "B. Cung cấp tín dụng (cho vay) cho mọi đối tượng có nhu cầu", "C. Nhận vốn ủy thác của các tổ chức, cá nhân để làm nguồn vốn hoạt động", "D. Phát hành trái phiếu và được chính phủ bảo lãnh"], answer: "B" },
+          { question: "Những dịch vụ nào sau đây là dịch vụ của ngân hàng điện tử:", options: ["A. Internet Banking", "B. Mobile Banking", "C. Thanh toán trực tuyến", "D. Tất cả các dịch vụ trên."], answer: "D" },
+          { question: "Internet Banking thực hiện được những việc nào sau đây:", options: ["A. Tra cứu số dư, lịch sử giao dịch", "B. Chuyển khoản trong/ngoài hệ thống", "C. Thanh toán hóa đơn", "D. Tất cả các việc trên"], answer: "D" },
+          { question: "Mobile Banking thực hiện được những việc nào sau đây:", options: ["A. Quét mã QR để thanh toán", "B. Chuyển khoản trong/ngoài hệ thống", "C. Nạp tiền điện thoại, mua vé máy bay", "D. Tất cả các việc trên."], answer: "D" },
+          { question: "Hoạt động nào sau đây không là dịch vụ của ngân hàng điện tử:", options: ["A. Giao dịch ngân hàng online", "B. Kiểm tra tài khoản tại quầy", "C. Thanh toán trực tuyến", "D. Tất cả các dịch vụ trên."], answer: "B" },
+          { question: "Yếu tố nào sau đây không là vai trò của ngân hàng điện tử đối với nền kinh tế:", options: ["A. Giúp đáp ứng được các nhu cầu về vốn trong nền kinh tế một cách hiệu quả", "B. Giúp nâng cao hiệu quả sử dụng vốn", "C. Giúp giảm sử dụng tiền mặt trong nền kinh tế", "D. Giúp quá trình lưu thông của tiền tệ trong nền kinh tế thuận tiện hơn"], answer: "A" },
+          { question: "Yếu tố nào sau đây không là vai trò của ngân hàng điện tử đối với Chính phủ:", options: ["A. Giúp kiểm soát hầu hết các chu chuyển tiền tệ", "B. Giúp hạn chế được các hoạt động rửa tiền", "C. Giúp hạn chế được tham nhũng", "D. Giúp trực tiếp kiểm soát lạm phát."], answer: "D" },
+          { question: "Yếu tố nào sau đây không là lợi ích của ngân hàng điện tử đối với ngân hàng:", options: ["A. Giúp mở rộng phạm vi hoạt động của ngân hàng", "B. Giúp tăng thêm chi nhánh của ngân hàng để mở rộng phạm vi hoạt động", "C. Giúp nâng cao chất lượng dịch vụ và hiệu quả hoạt động của ngân hàng", "D. Giúp nâng cao khả năng cạnh tranh của các ngân hàng."], answer: "B" },
+          { question: "Yếu tố nào sau đây không là lợi ích của ngân hàng điện tử đối với khách hàng:", options: ["A. Giúp giao dịch ngân hàng tiện lợi", "B. Giúp thực hiện giao dịch ngân hàng nhanh chóng", "C. Giúp giảm các chi phí giao dịch ngân hàng", "D. Giúp hạn chế chi tiêu, mua sắm."], answer: "D" },
+          { question: "Yếu tố nào sau đây không là hạn chế của ngân hàng điện tử:", options: ["A. Rủi ro về an toàn và bảo mật thông tin", "B. Đăng ký sử dụng dịch vụ phải trực tiếp tại chi nhánh ngân hàng", "C. Người sử dụng dịch vụ ngân hàng điện tử tăng cao", "D. Hạ tầng kỹ thuật công nghệ thông tin không đảm bảo chất lượng."], answer: "C" },
+          { question: "Yếu tố nào sau đây không là xu hướng phát triển của ngân hàng điện tử:", options: ["A. Tăng cường bảo mật cho các giao dịch", "B. Tăng thêm dịch vụ ngân hàng điện tử", "C. Mở rộng các chi nhánh ngân hàng", "D. Thúc đẩy phát triển ngân hàng số."], answer: "C" },
+          { question: "Dạng thức nào sau đây là dạng thức thanh toán trong thương mại:", options: ["A. Hàng đổi hàng", "B. Tiền mặt", "C. Ghi nợ", "D. Tất cả các dạng thức trên"], answer: "D" },
+          { question: "Dạng thức nào sau đây là dạng thức thanh toán phổ biến nhất hiện nay ở Việt Nam:", options: ["A. Hàng đổi hàng", "B. Tiền mặt", "C. Ghi nợ", "D. Chuyển khoản."], answer: "B" },
+          { question: "Định nghĩa nào sau đây là định nghĩa thanh toán điện tử:", options: ["A. Trao đổi tiền thông qua các phương tiện điện tử", "B. Trả tiền điện tử cho hàng hóa hoặc dịch vụ khi mua sắm", "C. Là một hình thức liên kết giữa các tổ chức, cá nhân trong thanh toán được hỗ trợ bởi các ngân hàng cho phép trao đổi tiền điện tử", "D. Tất cả các định nghĩa trên."], answer: "D" },
+          { question: "Yếu tố nào sau đây là lợi ích của thanh toán điện tử:", options: ["A. Tiết kiệm thời gian", "B. Giảm chi phí", "C. Tăng hiệu quả kinh doanh", "D. Tất cả các yếu tố trên."], answer: "D" },
+          { question: "Yếu tố nào sau đây không là ưu điểm của thanh toán điện tử:", options: ["A. Đa dạng hóa sản phẩm dịch vụ của ngân hàng", "B. Tăng hiệu quả kinh doanh", "C. Bảo mật thông tin trong giao dịch", "D. Hoàn thiện và phát triển thương mại điện tử."], answer: "C" },
+          { question: "Yếu tố nào sau đây là vai trò của ngân hàng trong thanh toán điện tử:", options: ["A. Phát hành thẻ và thanh toán thẻ", "B. Thanh toán thẻ", "C. Cung cấp dịch vụ cho các nhu cầu thanh toán B2C, B2B, C2C", "D. Tất cả các yếu tố trên."], answer: "D" },
+          { question: "Yếu tố nào sau đây là thuộc tính của Thẻ ghi nợ:", options: ["A. Được phát hành bởi các ngân hàng hoặc tổ chức tài chính", "B. Có giá trị theo giá trị của tài khoản thanh toán gắn liền với thẻ", "C. Cho phép rút tiền mặt như thẻ ATM", "D. Tất cả các yếu tố trên."], answer: "D" },
+          { question: "Yếu tố nào sau đây là sự khác biệt của Thẻ ghi nợ quốc tế với Thẻ ghi nợ nội địa:", options: ["A. Được phát hành bởi các ngân hàng hoặc tổ chức tài chính", "B. Có giá trị theo giá trị của tài khoản thanh toán gắn liền với thẻ", "C. Sử dụng được ở nhiều quốc gia", "D. Chủ thẻ phải nạp tiền vào Tài khoản của Thẻ."], answer: "C" },
+          { question: "Yếu tố nào sau đây là thuộc tính của Thẻ tín dụng:", options: ["A. Dùng để thanh toán qua mạng khi mua sắm hàng hóa, dịch vụ", "B. Ngân hàng cấp tiền cho chủ thẻ tiêu trước", "C. Chủ thẻ phải trả lại tiền cho ngân hàng trong thời gian quy định", "D. Tất cả các yếu tố trên."], answer: "D" },
+          { question: "Chức năng nào sau đây là chức năng của dịch vụ Internet Banking:", options: ["A. Kiểm tra số dư trên Tài khoản", "B. Xem thông tin về các giao dịch đã thực hiện trên Tài khoản", "C. Chuyển tiền giữa các Tài khoản trong cùng hệ thống ngân hàng", "D. Tất cả các chức năng trên."], answer: "D" },
+          { question: "Chức năng nào sau đây là chức năng của dịch vụ Mobile Banking:", options: ["A. Thanh toán hóa đơn khi mua sắm hàng hóa, dịch vụ", "B. Xem thông tin về các giao dịch đã thực hiện trên Tài khoản", "C. Chuyển tiền giữa các Tài khoản", "D. Tất cả các chức năng trên."], answer: "D" },
+          { question: "Đặc điểm nào sau đây là của dịch vụ Ví điện tử:", options: ["A. Là một Tài khoản điện tử online thường được tích hợp trong các ứng dụng điện thoại thông minh (các App) hoặc sử dụng qua Website", "B. Có chức năng thanh toán khi mua sắm hàng hóa, dịch vụ và giao dịch trực tuyến với các trang Web hoặc các loại phí trên internet mà có liên kết và cho phép thanh toán bằng Ví điện tử", "C. Có thể liên kết Ví với Tài khoản ngân hàng để sử dụng", "D. Tất cả các đặc điểm trên."], answer: "D" },
+          { question: "Yếu tố nào sau đây là cần thiết cho thanh toán điện tử:", options: ["A. Quy định pháp luật về thanh toán điện tử", "B. Sự tham gia của các ngân hàng", "C. Hạ tầng công nghệ thông tin và Internet", "D. Tất cả các yếu tố trên"], answer: "D" },
+          { question: "Yếu tố nào sau đây tác động đến bảo mật thông tin trong thanh toán điện tử:", options: ["A. Thông tin bị truy cập trái phép trên đường truyền Internet", "B. Hệ thống máy tính của ngân hàng bảo mật thấp", "C. Bất cẩn từ chính người dùng để lộ thông tin trong các giao dịch ngân hàng.", "D. Tất cả các yếu tố trên."], answer: "D" },
+          { question: "Yêu cầu nào sau đây là cần thiết đối với hệ thống thanh toán điện tử:", options: ["A. Môi trường pháp lý đầy đủ", "B. Cơ sở hạ tầng kỹ thuật của việc thanh toán phải được bảo đảm an toàn", "C. Có thể dễ dàng chuyển từ tiền điện tử sang tiền mặt hay chuyển tiền từ quỹ tiền điện tử về tài khoản của cá nhân", "D. Tất cả các yêu cầu trên."], answer: "D" },
+          { question: "Yếu tố nào sau đây không là thuộc tính của Thẻ ghi nợ:", options: ["A. Có giá trị theo giá trị của tài khoản thanh toán gắn liền với thẻ", "B. Được phát hành bởi các ngân hàng hoặc tổ chức tài chính", "C. Ngân hàng cấp tiền cho chủ thẻ tiêu trước", "D. Chủ thẻ phải nạp tiền vào Tài khoản của Thẻ."], answer: "C" },
+          { question: "Yếu tố nào sau đây là sự khác biệt của Thẻ ghi nợ với Thẻ tín dụng:", options: ["A. Được phát hành bởi các ngân hàng hoặc tổ chức tài chính", "B. Chủ thẻ phải nạp tiền vào Tài khoản của Thẻ", "C. Dùng để thanh toán qua mạng khi mua sắm hàng hóa, dịch vụ", "D. Thẻ phải gắn liên với tài khoản ở ngân hàng"], answer: "B" },
+          { question: "Yếu tố nào sau đây là sự khác biệt của Thẻ tín dụng với Thẻ ghi nợ:", options: ["A. Được phát hành bởi các ngân hàng hoặc tổ chức tài chính", "B. Ngân hàng cấp tiền cho chủ thẻ tiêu trước", "C. Dùng để thanh toán qua mạng khi mua sắm hàng hóa, dịch vụ", "D. Thẻ phải gắn liên với tài khoản ở ngân hàng."], answer: "B" },
+          { question: "Phương tiện thanh toán điện tử nào được dùng phổ biến nhất hiện nay ở Việt Nam:", options: ["A. Thẻ tín dụng", "B. Thẻ ghi nợ quốc tế", "C. Thẻ ghi nợ nội địa", "D. Thẻ trả trước."], answer: "C" },
+          { question: "Yếu tố nào sau đây là sự khác biệt giữa dịch vụ Internet Banking với dịch vụ Thẻ:", options: ["A. Phải có tài khoản tại ngân hàng", "B. Phải đăng ký sử dụng dịch vụ", "C. Sử dụng được tại nhà", "D. Thanh toán khi mua sắm hàng hóa"], answer: "C" },
+          { question: "Yếu tố nào sau đây là sự khác biệt giữa dịch vụ Mobile Banking với dịch vụ Thẻ:", options: ["A. Phải có tài khoản tại ngân hàng", "B. Phải đăng ký sử dụng dịch vụ", "C. Sử dụng được mọi lúc mọi nơi", "D. Thanh toán khi mua sắm hàng hóa"], answer: "C" },
+          { question: "Yếu tố nào sau đây là sự khác biệt giữa dịch vụ Mobile Banking với dịch vụ Internet Banking:", options: ["A. Phải có tài khoản tại ngân hàng", "B. Phải đăng ký sử dụng dịch vụ", "C. Phải có điện thoại thông minh, có kết nối Internet qua các hình thức như 3G/4G/WIFI", "D. Thanh toán khi mua sắm hàng hóa."], answer: "C" },
+
+    {
+        question: "Yếu tố nào sau đây là sự khác biệt giữa dịch vụ Mobile Banking với dịch vụ Internet Banking:",
+        options: [
+            "A. Phải có tài khoản tại ngân hàng",
+            "B. Phải đăng ký sử dụng dịch vụ",
+            "C. Phải có điện thoại thông minh, có kết nối Internet qua các hình thức như 3G/4G/WIFI",
+            "D. Thanh toán khi mua sắm hàng hóa."
+        ],
+        answer: "C"
+    },
+    {
+        question: "Đặc điểm nào sau đây là của dịch vụ Cổng thanh toán điện tử",
+        options: [
+            "A. Là một dịch vụ trung gian thanh toán giữa người mua, người bán và các ngân hàng",
+            "B. Các Website thương mại điện tử chỉ cần sử dụng dịch vụ Cổng thanh toán điện tử thay vì phải duy trì kết nối với các ngân hàng",
+            "C. Cổng thanh toán điện tử đảm nhận việc kết nối, chấp nhận thanh toán qua các Ngân hàng",
+            "D. Tất cả các đặc điểm trên"
+        ],
+        answer: "D"
+    },
+    {
+        question: "Loại hình nào sau đây là cơ sở hạ tầng thương mại điện tử:",
+        options: [
+            "A. Cơ sở hạ tầng công nghệ thông tin",
+            "B. Cơ sở hạ tầng kho vận",
+            "C. Cơ sở hạ tầng thanh toán điện tử",
+            "D. Tất cả các loại hình trên"
+        ],
+        answer: "D"
+    },
+    {
+        question: "Hãy chỉ ra yếu tố thuộc hạ tầng kỹ thuật cho Thương mại điện tử:",
+        options: [
+            "A. Hệ thống siêu thị",
+            "B. Hệ thống đại lý phân phối hàng hóa",
+            "C. Phần mềm và cơ sở dữ liệu",
+            "D. Tất cả các yếu tố trên."
+        ],
+        answer: "C"
+    },
+    {
+        question: "Công việc nào sau đây không thuộc quy trình triển khai thương mại điện tử:",
+        options: [
+            "A. Lập kế hoạch",
+            "B. Xây dựng Website",
+            "C. Đăng ký thành lập doanh nghiệp",
+            "D. Đăng ký tên miền."
+        ],
+        answer: "C"
+    },
+    {
+        question: "Công cụ nào sau đây có thể hỗ trợ phát triển Website thương mại điện tử:",
+        options: [
+            "A. WordPress",
+            "B. Joomla",
+            "C. DotNetNuke",
+            "D. Tất cả các công cụ trên"
+        ],
+        answer: "D"
+    },
+    {
+        question: "Yếu tố nào sau đây là cần thiết để một Website thương mại điện tử hoạt động được trên Internet:",
+        options: [
+            "A. Phải có tên miền (Domain)",
+            "B. Phải được cài đặt trên máy chủ (Web server)",
+            "C. Phải có trình duyệt",
+            "D. Tất cả các yếu tố trên."
+        ],
+        answer: "D"
+    },
+    {
+        question: "Hãy chỉ ra yếu tố không thuộc hạ tầng kỹ thuật cho Thương mại điện tử:",
+        options: [
+            "A. Hệ thống máy tính được kết nối mạng",
+            "B. Hệ thống kho vận",
+            "C. Mạng Internet",
+            "D. Phần mềm và cơ sở dữ liệu"
+        ],
+        answer: "B"
+    },
+    {
+        question: "Trong kiến trúc logic của Website thương mại điện tử có những lớp nào sau đây:",
+        options: [
+            "A. Lớp giao diện",
+            "B. Lớp ứng dụng nghiệp vụ",
+            "C. Lớp cơ sở dữ liệu",
+            "D. Tất cả các lớp trên."
+        ],
+        answer: "D"
+    },
+    {
+        question: "Kiến trúc vật lý nào sau đây của Website thương mại điện tử có mức độ bảo đảm an toàn, bảo mật thông tin cao nhất:",
+        options: [
+            "A. Kiến trúc một lớp",
+            "B. Kiến trúc 2 lớp",
+            "C. Kiến trúc 3 lớp",
+            "D. Tất cả các kiến trúc trên đều như nhau"
+        ],
+        answer: "C"
+    },
+    {
+        question: "Chức năng nào sau đây không thuộc thành phần back-end của Website thương mại điện tử:",
+        options: [
+            "A. Xử lý các yêu cầu người dùng",
+            "B. Hiển thị thông tin trên máy khách (client)",
+            "C. Xử lý các nghiệp vụ thương mại",
+            "D. Tất cả các chức năng trên."
+        ],
+        answer: "B"
+    },
+    {
+        question: "Yếu tố nào sau đây là quan trọng và bảo đảm sự hoạt động lâu dài của một Website thương mại điện tử:",
+        options: [
+            "A. Thiết kế website",
+            "B. Mua tên miền và dịch vụ hosting",
+            "C. Bảo trì và cập nhật thông tin thường xuyên",
+            "D. Tổ chức nội dung của website."
+        ],
+        answer: "C"
+    },
+    {
+        question: "Tính chất nào sau đây không phải là thuộc tính an toàn, bảo mật thông tin:",
+        options: [
+            "A. Tính công khai",
+            "B. Tính toàn vẹn",
+            "C. Tính sẵn dùng",
+            "D. Tất cả các tính chất trên"
+        ],
+        answer: "A"
+    },
+    {
+        question: "Tính chất nào sau đây là thuộc tính an toàn thông tin trong thương mại điện tử:",
+        options: [
+            "A. Tính xác thực",
+            "B. Tính chống chối bỏ",
+            "C. Tính tin cậy",
+            "D. Tất cả các tính chất trên."
+        ],
+        answer: "D"
+    },
+    {
+        question: "Rủi ro nào sau đây là rủi ro trong thương mại, ngân hàng điện tử:",
+        options: [
+            "A. Lỗ hổng bảo mật bị khai thác",
+            "B. Lừa đảo qua mạng",
+            "C. Bị lộ tài khoản truy cập",
+            "D. Tất cả các rủi ro trên."
+        ],
+        answer: "D"
+    },
+    {
+        question: "Hành vi nào sau đây là là của tấn công SQL Injection:",
+        options: [
+            "A. Dùng mã độc để sao chép dữ liệu trái phép",
+            "B. Chèn mã độc thông qua các đoạn script thực thi ở phía client để tấn công tài khoản",
+            "C. Lợi dụng lỗ hổng của việc kiểm tra dữ liệu đầu vào trong các ứng dụng Web và các thông báo lỗi của hệ quản trị cơ sở dữ liệu trả về để tiêm vào (inject) và thực thi các câu lệnh SQL bất hợp pháp",
+            "D. Tất cả các rủi ro trên."
+        ],
+        answer: "C"
+    },
+    {
+        question: "Những yếu tố nào sau đây là cơ chế bảo mật SSL:",
+        options: [
+            "A. Xác thực Server",
+            "B. Xác thực Client",
+            "C. Mã hoá kết nối",
+            "D. Tất cả các yếu tố trên."
+        ],
+        answer: "D"
+    },
+    {
+        question: "Giải pháp nào sau đây là giải pháp bảo đảm an toàn thông tin trong thương mại điện tử:",
+        options: [
+            "A. Mã hóa thông tin",
+            "B. Chữ ký điện tử",
+            "C. Bảo mật kênh truyền dữ liệu",
+            "D. Tất cả các giải pháp trên."
+        ],
+        answer: "D"
+    },
+    {
+        question: "Trong quá trình gửi nhận dữ liệu sử dụng hệ mã bất đối xứng để bảo mật thông tin, yếu tố nào sau đây là của khóa bí mật (private key):",
+        options: [
+            "A. Dùng để mã hóa dữ liệu",
+            "B. Dùng để giải mã",
+            "C. Người gửi và người nhận cùng biết khóa này",
+            "D. Tất cả các yếu tố trên"
+        ],
+        answer: "B"
+    },
+    {
+        question: "Trong quá trình gửi nhận dữ liệu sử dụng hệ mã bất đối xứng để bảo mật thông tin, yếu tố nào sau đây là của khóa công khai (public key):",
+        options: [
+            "A. Dùng để mã hóa dữ liệu",
+            "B. Dùng để giải mã",
+            "C. Chỉ người gửi biết khóa này",
+            "D. Tất cả các đặc điểm trên"
+        ],
+        answer: "A"
+    },
+    {
+        question: "Những đặc điểm nào sau đây là đặc điểm của Firewall:",
+        options: [
+            "A. Tất cả lưu thông từ bên trong mạng máy tính của tổ chức và ngược lại đều phải đi qua tường lửa",
+            "B. Chỉ các lưu thông được phép, theo quy định về an toàn mạng máy tính của tổ chức, mới được phép đi qua tường lửa",
+            "C. Sử dụng bộ luật để kiểm soát lưu thông.",
+            "D. Tất cả các đặc điểm trên"
+        ],
+        answer: "D"
+    },
+    {
+        question: "Những chức năng nào sau đây là chức năng của IDS:",
+        options: [
+            "A. Giám sát lưu lượng truy cập mạng, phát hiện các dấu hiện xâm nhập hệ thống",
+            "B. Cảnh báo xâm nhập cho đội ngũ quản trị mạng khi tấn công đang diễn ra hoặc thậm chí sau khi tấn công đã hoàn tất",
+            "C. Phát hiện xâm nhập dựa trên dấu hiệu của hành vi xâm nhập, thông qua phân tích lưu lượng mạng và nhật ký hệ thống.",
+            "D. Tất cả các đặc điểm trên"
+        ],
+        answer: "D"
+    },
+    {
+        question: "Những chức năng nào sau đây là chức năng của IDS/IPS:",
+        options: [
+            "A. Theo dõi, giám sát các hoạt động bất thường đối với hệ thống mạng",
+            "B. Xác định ai đang tác động đến hệ thống và cách thức như thế nào, các hoạt động xâm nhập xảy ra tại vị trí nào trong cấu trúc mạng",
+            "C. Phối hợp với hệ thống Firewall để ngăn chặn tức thời các hoạt động xâm nhập không mong muốn trên.",
+            "D. Tất cả các chức năng trên"
+        ],
+        answer: "D"
+    },
+    {
+        question: "Những yêu cầu nào sau đây là cần thiết trong chính sách phòng chống mã độc:",
+        options: [
+            "A. Yêu cầu dùng phần mềm antivirus quét các thiết bị lưu trữ của các đơn vị bên ngoài tổ chức trước khi sử dụng",
+            "B. Yêu cầu những tập tin đính kèm trong thư điện tử, bao gồm cả các tập tin nén như file .zip cần được lưu vào ổ đĩa và kiểm tra trước khi được mở ra",
+            "C. Yêu cầu luôn cập nhật phần mềm, các bản vá, cho hệ điều hành.",
+            "D. Tất cả các đặc điểm trên"
+        ],
+        answer: "D"
+    },
+    {
+        question: "Khi phân tích trải nghiệm người dùng (UX), yếu tố nào sau đây là quan trọng nhất?",
+        options: [
+            "A. Đa dạng hình nền",
+            "B. Điều hướng rõ ràng và dễ sử dụng",
+            "C. Nhiều hiệu ứng động",
+            "D. Nhiều pop-up quảng cáo"
+        ],
+        answer: "B"
+    },
+    {
+        question: "Trong phân tích hệ thống thương mại điện tử, KPI nào đo lường giá trị trung bình của mỗi đơn hàng?",
+        options: [
+            "A. Conversion Rate",
+            "B. Average Order Value (AOV)",
+            "C. Bounce Rate",
+            "D. Return on Investment (ROI)"
+        ],
+        answer: "B"
+    },
+    {
+        question: "Trong bảo mật cơ sở dữ liệu thương mại điện tử, kỹ thuật nào quan trọng nhất để bảo vệ mật khẩu người dùng?",
+        options: [
+            "A. Lưu trực tiếp mật khẩu trong bảng dữ liệu",
+            "B. Mã hóa hoặc băm (hash) mật khẩu trước khi lưu",
+            "C. Chia sẻ mật khẩu cho nhiều quản trị viên",
+            "D. Ghi mật khẩu vào file Excel"
+        ],
+        answer: "B"
+    },
+    {
+        question: "Một website thương mại điện tử có nhiều đơn hàng bị hủy do lỗi thanh toán. Đây là vấn đề liên quan đến yếu tố nào?",
+        options: [
+            "A. Bảo mật hệ thống",
+            "B. Tính ổn định và hiệu quả của quy trình thanh toán",
+            "C. Thiết kế giao diện người dùng",
+            "D. Quản lý kho hàng"
+        ],
+        answer: "B"
+    },
+    {
+        question: "Hãy phân tích để chỉ ra giao thức nào giúp mã hóa dữ liệu khi truyền tải giữa trình duyệt và máy chủ trong website thương mại điện tử?",
+        options: [
+            "A. HTTP",
+            "B. HTTPS",
+            "C. FTP",
+            "D. SMTP"
+        ],
+        answer: "B"
+    },
+    {
+        question: "Hãy phân tích để chỉ ra loại tấn công nào nhằm mục tiêu chèn mã độc hại vào ô nhập liệu trên website thương mại điện tử?",
+        options: [
+            "A. Phishing",
+            "B. SQL Injection",
+            "C. DdoS",
+            "D. Spoofing"
+        ],
+        answer: "B"
+    },
+    {
+        question: "Khi đánh giá hiệu suất kỹ thuật của website thương mại điện tử, yếu tố nào quan trọng nhất?",
+        options: [
+            "A. Số lượng banner quảng cáo",
+            "B. Tốc độ tải trang",
+            "C. Đa dạng màu sắc giao diện",
+            "D. Kích thước hình ảnh sản phẩm"
+        ],
+        answer: "B"
+    },
+    {
+        question: "Khi đánh giá hệ thống thương mại điện tử, yếu tố nào thể hiện khả năng hệ thống xử lý nhiều người dùng cùng lúc?",
+        options: [
+            "A. Khả năng mở rộng (Scalability)",
+            "B. Tính thẩm mỹ của giao diện",
+            "C. Độ đa dạng sản phẩm",
+            "D. Số lượng banner quảng cáo"
+        ],
+        answer: "A"
+    },
+    {
+        question: "Tiêu chí nào quan trọng nhất để đánh giá mức độ an toàn dữ liệu khách hàng trên website thương mại điện tử?",
+        options: [
+            "A. Màu sắc giao diện",
+            "B. Hệ thống mã hóa và bảo mật thông tin",
+            "C. Số lượng sản phẩm hiển thị",
+            "D. Tốc độ giao hàng"
+        ],
+        answer: "B"
+    },
+    {
+        question: "Để đánh giá tính khả dụng (usability) của website thương mại điện tử, công cụ nào thường được sử dụng?",
+        options: [
+            "A. Hotjar (phân tích hành vi người dùng)",
+            "B. Canva",
+            "C. PowerPoint",
+            "D. AutoCAD"
+        ],
+        answer: "A"
+    },
+    {
+        question: "Trong đánh giá hiệu năng hệ thống, chỉ số uptime phản ánh điều gì?",
+        options: [
+            "A. Thời gian trung bình khách hàng ở lại website",
+            "B. Thời gian hệ thống hoạt động liên tục, không bị gián đoạn",
+            "C. Tốc độ xử lý đơn hàng trung bình",
+            "D. Tỷ lệ thoát trang của người dùng"
+        ],
+        answer: "B"
+    },
+    {
+        question: "Khi đánh giá bảo mật hệ thống thương mại điện tử, yếu tố nào sau đây là ưu tiên hàng đầu để đảm bảo an toàn giao dịch?",
+        options: [
+            "A. Đa dạng giao diện sản phẩm",
+            "B. Mã hóa dữ liệu thanh toán (PCI DSS compliance)",
+            "C. Tăng số banner quảng cáo",
+            "D. Tối ưu SEO"
+        ],
+        answer: "B"
+    }
+  ]
+      // ========================
+
+      // Các câu hỏi khởi động cho từng bộ
+      const setIntroQuestions = [
+        { question: "Khởi động bộ 1: Ai là người đẹp nhất Việt Nam?", options: [
+          "A. Meiianh", "B. Dương Mai Anh", "C. Cả 2 đáp án trên", "D. Là Mày đấy nhìn gì nữa ?"
+        ], answer: "ALL" },
+        { question: "Khởi động bộ 2: Người giỏi nhất lớp TMĐT là ai?", options: [
+          "A. Meiianh", "B. Dương Mai Anh", "C. Cả 2 đáp án trên", "D. Là Mày đấy nhìn gì nữa ?"
+        ], answer: "ALL" },
+        { question: "Khởi động bộ 3: Ai là người chăm chỉ nhất?", options: [
+          "A. Meiianh", "B. Dương Mai Anh", "C. Cả 2 đáp án trên", "D. Là Mày đấy nhìn gì nữa ?"
+        ], answer: "ALL" },
+        { question: "Khởi động bộ 4: Người hài hước nhất là ai?", options: [
+          "A. Meiianh", "B. Dương Mai Anh", "C. Cả 2 đáp án trên", "D. Là Mày đấy nhìn gì nữa ?"
+        ], answer: "ALL" },
+        { question: "Khởi động bộ 5: Người thông minh nhất là ai?", options: [
+          "A. Meiianh", "B. Dương Mai Anh", "C. Cả 2 đáp án trên", "D. Là Mày đấy nhìn gì nữa ?"
+        ], answer: "ALL" },
+        { question: "Khởi động bộ 6: Ai là người siêu cấp nhất?", options: [
+          "A. Meiianh", "B. Dương Mai Anh", "C. Cả 2 đáp án trên", "D. Là Mày đấy nhìn gì nữa ?"
+        ], answer: "ALL" },
+      ];
+
+      // Chia thành 6 bộ
+      const numSets = 6;
+      const setSize = Math.ceil(quizData.length / numSets);
+      const sets = [];
+      for (let i = 0; i < numSets; i++) {
+        sets.push(quizData.slice(i * setSize, (i + 1) * setSize));
+      }
+
+      // Shuffle bộ câu hỏi chứ không shuffle đáp án
+      function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+      }
+
+      let currentSetIndex = 0;
+      let currentQuestionIndex = 0;
+      let isIntroQuestion = true;
+      let score = 0;
+      let shuffledSets = [];
+      let isAnswered = false;
+
+      // DOM
+      const questionContainer = document.getElementById("question-container");
+      const questionTitle = document.getElementById("question-title");
+      const optionsContainer = document.getElementById("options");
+      const feedback = document.getElementById("feedback");
+      const progress = document.getElementById("progress");
+      const progressText = document.getElementById("progress-text");
+      const scoreElement = document.getElementById("score");
+      const totalElement = document.getElementById("total");
+      const restartContainer = document.getElementById("restart-container");
+      const restartBtn = document.getElementById("restart-btn");
+      const scoreContainer = document.getElementById("score-container");
+      const congratsContainer = document.getElementById("congrats-container");
+      const fireworksCanvas = document.getElementById("fireworks");
+
+      function initializeQuiz() {
+        shuffledSets = sets.map(set => shuffle([...set]));
+        currentSetIndex = 0;
+        currentQuestionIndex = 0;
+        isIntroQuestion = true;
+        score = 0;
+        scoreElement.textContent = score;
+        totalElement.textContent = quizData.length;
+        questionContainer.style.display = "block";
+        scoreContainer.style.display = "block";
+        restartContainer.style.display = "none";
+        congratsContainer.style.display = "none";
+        fireworksCanvas.style.display = "none";
+        displayQuestion();
+      }
+
+      function displayQuestion() {
+        if (currentSetIndex >= numSets) {
+          showCongrats();
+          return;
+        }
+
+        if (isIntroQuestion) {
+          questionContainer.classList.add("intro");
+          questionTitle.textContent = setIntroQuestions[currentSetIndex].question;
+          progressText.textContent = `Khởi động Bộ ${currentSetIndex + 1}`;
+          progress.style.width = "0%";
+
+          optionsContainer.innerHTML = "";
+          setIntroQuestions[currentSetIndex].options.forEach(option => {
+            const optionDiv = document.createElement("div");
+            optionDiv.className = "option";
+            optionDiv.dataset.value = option.charAt(0);
+
+            const optionText = document.createElement("div");
+            optionText.className = "option-text";
+            optionText.textContent = option;
+
+            optionDiv.appendChild(optionText);
+            optionDiv.addEventListener("click", () => selectOption(optionDiv, true));
+            optionsContainer.appendChild(optionDiv);
+          });
+
+          feedback.style.display = "none";
+          isAnswered = false;
+          return;
+        }
+
+        let currentSet = shuffledSets[currentSetIndex];
+        if (currentQuestionIndex >= currentSet.length) {
+          // Xong set này, chuyển sang set tiếp theo
+          currentSetIndex++;
+          currentQuestionIndex = 0;
+          isIntroQuestion = true;
+          displayQuestion();
+          return;
+        }
+
+        const q = currentSet[currentQuestionIndex];
+        questionContainer.classList.remove("intro");
+        questionTitle.textContent = `Bộ ${currentSetIndex + 1} - Câu ${currentQuestionIndex + 1}: ${q.question}`;
+
+        // KHÔNG ĐẢO ĐÁP ÁN
+        optionsContainer.innerHTML = "";
+        q.options.forEach(option => {
+          const optionDiv = document.createElement("div");
+          optionDiv.className = "option";
+          optionDiv.dataset.value = option.charAt(0);
+
+          const optionText = document.createElement("div");
+          optionText.className = "option-text";
+          optionText.textContent = option;
+
+          optionDiv.appendChild(optionText);
+          optionDiv.addEventListener("click", () => selectOption(optionDiv, false));
+          optionsContainer.appendChild(optionDiv);
+        });
+
+        updateProgress();
+        feedback.style.display = "none";
+        isAnswered = false;
+      }
+
+      function selectOption(selectedOption, isIntro = false) {
+        if (isAnswered) return;
+        isAnswered = true;
+        const selectedValue = selectedOption.dataset.value;
+
+        document.querySelectorAll(".option").forEach((option) => {
+          option.classList.remove("selected");
+        });
+        selectedOption.classList.add("selected");
+
+        if (isIntro) {
+          selectedOption.classList.add("correct");
+          feedback.textContent = "✅ Meiianh Đẹp VL!";
+          feedback.className = "feedback correct";
+          feedback.style.display = "block";
+          setTimeout(() => {
+            isIntroQuestion = false;
+            displayQuestion();
+          }, 1200);
+          return;
+        }
+
+        const correctValue = shuffledSets[currentSetIndex][currentQuestionIndex].answer;
+
+        if (selectedValue === correctValue) {
+          selectedOption.classList.add("correct");
+          feedback.textContent = "✅ Meiianh Đẹp VL!";
+          feedback.className = "feedback correct";
+          score++;
+          scoreElement.textContent = score;
+
+          setTimeout(() => {
+            currentQuestionIndex++;
+            displayQuestion();
+          }, 1200);
+        } else {
+          selectedOption.classList.add("incorrect");
+          feedback.textContent = `❌ Meiianh nguu! Đáp án đúng là: ${correctValue}`;
+          feedback.className = "feedback incorrect";
+          document.querySelectorAll(".option").forEach((option) => {
+            if (option.dataset.value === correctValue) option.classList.add("correct");
+          });
+          feedback.style.display = "block";
+          setTimeout(() => {
+            // QUAY LẠI CÂU KHỞI ĐỘNG BỘ HIỆN TẠI
+            isIntroQuestion = true;
+            currentQuestionIndex = 0;
+            displayQuestion();
+          }, 2000);
+        }
+        feedback.style.display = "block";
+      }
+
+      function updateProgress() {
+        if (isIntroQuestion) return;
+        const currentSet = shuffledSets[currentSetIndex];
+        const sumPrev = shuffledSets.slice(0, currentSetIndex).reduce((a,s)=>a+s.length,0);
+        const curr = sumPrev + currentQuestionIndex + 1;
+        progress.style.width = `${curr / quizData.length * 100}%`;
+        progressText.textContent = `Bộ ${currentSetIndex + 1} - Câu ${currentQuestionIndex + 1}/${currentSet.length}`;
+      }
+
+            function showCongrats() {
+        questionContainer.style.display = "none";
+        scoreContainer.style.display = "none";
+        restartContainer.style.display = "none";
+        congratsContainer.style.display = "flex";
+        fireworksCanvas.style.display = "block";
+        startFireworks();
+        // Hiệu ứng nổ trái tim sau 1.2s hoặc khi click
+        setTimeout(burstHearts, 1200);
+        document.getElementById('big-heart').onclick = function() {
+          burstHearts();
+          document.body.classList.add('bg-image');
+        };
+      }
+
+      function startFireworks() {
+        const ctx = fireworksCanvas.getContext('2d');
+        fireworksCanvas.width = window.innerWidth;
+        fireworksCanvas.height = window.innerHeight;
+        let particles = [];
+        function randomColor() {
+          const colors = ["#fff", "#ffec00", "#ff1e56", "#00ffea", "#ffb400", "#00ff2a"];
+          return colors[Math.floor(Math.random() * colors.length)];
+        }
+        function Particle(x, y, angle, speed, color) {
+          this.x = x; this.y = y; this.angle = angle; this.speed = speed;
+          this.color = color; this.radius = 3 + Math.random()*2;
+          this.life = 80 + Math.random()*30;
+          this.alpha = 1;
+          this.update = function() {
+            this.x += Math.cos(this.angle) * this.speed;
+            this.y += Math.sin(this.angle) * this.speed;
+            this.life--;
+            this.alpha = Math.max(0, this.life/100);
+          };
+          this.draw = function(ctx) {
+            ctx.save();
+            ctx.globalAlpha = this.alpha;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI*2);
+            ctx.fillStyle = this.color;
+            ctx.fill();
+            ctx.restore();
+          };
+        }
+        function burst() {
+          const cx = Math.random() * fireworksCanvas.width * 0.8 + fireworksCanvas.width * 0.1;
+          const cy = Math.random() * fireworksCanvas.height * 0.3 + fireworksCanvas.height * 0.2;
+          const color = randomColor();
+          for(let i=0;i<40;i++) {
+            const angle = (Math.PI*2) * i/40;
+            const speed = Math.random()*4+2;
+            particles.push(new Particle(cx, cy, angle, speed, color));
+          }
+        }
+        let timer = 0;
+        function animate() {
+          ctx.clearRect(0,0,fireworksCanvas.width,fireworksCanvas.height);
+          particles.forEach(p=>{p.update(); p.draw(ctx);});
+          particles = particles.filter(p => p.life > 0);
+          timer++;
+          if (timer % 20 === 0) burst();
+          if (timer < 220) requestAnimationFrame(animate);
+          else setTimeout(()=>{fireworksCanvas.style.display="none";},800);
+        }
+        burst();
+        animate();
+      }
+
+      // ===== TRÁI TIM NHỎ (MASK ĐÚNG TRÁI TIM, RƠI XUỐNG) =====
+      const heartImages = [
+        "igm/meiianh.jpg"
+      ];
+      function burstHearts() {
+        const numHearts = 500;
+        const centerX = window.innerWidth/2;
+        const centerY = window.innerHeight/2.2;
+        const R = Math.min(window.innerWidth, window.innerHeight)/2.1;
+        for(let i=0;i<numHearts;i++) {
+          const angle = (Math.PI * 2) * i / numHearts + Math.random()*0.18;
+          const dist = R + Math.random()*80;
+          const x = Math.random()*window.innerWidth;
+          const y = Math.random()*window.innerHeight/3;
+          const tpl = document.getElementById('mini-heart-template');
+          const node = tpl.content.cloneNode(true);
+          const miniHeart = node.querySelector('.mini-heart');
+          const img = miniHeart.querySelector('.mini-heart-img');
+          img.src = heartImages[i % heartImages.length];
+          miniHeart.style.left = (centerX-32)+"px";
+          miniHeart.style.top = (centerY-32)+"px";
+          miniHeart.style.opacity = "0";
+          miniHeart.style.transition = "left 0.9s cubic-bezier(.15,2.4,.74,.6), top 0.9s cubic-bezier(.15,2.4,.74,.6), opacity 0.7s";
+          document.body.appendChild(miniHeart);
+          setTimeout(()=>{
+            miniHeart.style.left = (x-32)+"px";
+            miniHeart.style.top = (y-32)+"px";
+            miniHeart.style.opacity = "1";
+          }, 66);
+          setTimeout(()=>{
+            miniHeart.style.transition += ", top 2.6s cubic-bezier(.24,1.4,.52,.96)";
+            miniHeart.style.top = (window.innerHeight-70)+"px";
+            miniHeart.style.opacity = "0.93";
+          }, 950+Math.random()*420);
+          setTimeout(()=>{ miniHeart.remove(); }, 3300+Math.random()*350);
+        }
+        document.body.classList.add("bg-image");
+      }
+
+      restartBtn.addEventListener("click", initializeQuiz);
+      window.addEventListener("resize", function(){
+        if (fireworksCanvas.style.display==="block") {
+          fireworksCanvas.width = window.innerWidth;
+          fireworksCanvas.height = window.innerHeight;
+        }
+      });
+
+      initializeQuiz();
+    </script>
+  </body>
+</html>
